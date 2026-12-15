@@ -2259,6 +2259,20 @@ def scenario_ux2():
     entry, _ = ns.Data.CraftListFind(ns.Data, "i", 2996)
     check(entry is not None and entry.qty == 1 and not any("craft list" in p for p in me.prints),
           f"+ lægger på listen uden en linje i chatten ({me.prints})")
+    # Zebra-striber: kun på recipe-rækker, og kun hver anden.
+    wrong, striped = L.eval("""function()
+        local wrong, striped = 0, 0
+        for _, f in ipairs(sim_allFrames) do
+            local stripe = rawget(f, "stripe")
+            if stripe and f:IsVisible() then
+                local want = rawget(f, "item") ~= nil and f.index % 2 == 0
+                if stripe:IsShown() ~= want then wrong = wrong + 1 end
+                if stripe:IsShown() then striped = striped + 1 end
+            end
+        end
+        return wrong, striped
+    end""")()
+    check(wrong == 0 and striped > 0, f"Hver anden recipe-række har en stribe ({striped} striber, {wrong} forkerte)")
     w.step(1)
     on_list = L.eval("""function(name)
         for _, f in ipairs(sim_allFrames) do
@@ -2917,6 +2931,48 @@ def scenario_craft_progress():
     lua_errors(me)
 
 
+def scenario_skin():
+    print("\nScenarie 30: /gc skin modern - fladt, mørkt vindue på begge klient-familier")
+    for flavor in ("classic", "mainline"):
+        w = World()
+        kw = {"flavor": "mainline", "spec_role": "HEALER"} if flavor == "mainline" else {"talents": (5, 31, 15)}
+        me = Client(w, "Pepsi", "PRIEST", 34, profs=[dict(TAIL)], bags={0: [(2589, 30)]}, **kw)
+        w.clients = [me]
+        me.login()
+        me.open_trade("Tailoring")
+        w.step(5)
+        ns, g = me.ns, me.g
+        me.prints.clear()
+        me.slash("skin")
+        check(any("Look: classic" in p for p in me.prints), f"{flavor}: /gc skin viser det nuværende valg ({me.prints})")
+        me.slash("skin modern")
+        check(ns.db.settings.skin == "modern" and any("Open the window" in p for p in me.prints),
+              f"{flavor}: /gc skin modern gemmes ({me.prints[-1:]})")
+        me.slash("")
+        for tab in ("Roster", "Crafting", "Craft List", "Mats"):
+            ns.UI.ShowTab(ns.UI, tab)
+        marks = [bool(g["GuildCraftersFrameTab%d" % i].selected.IsShown(g["GuildCraftersFrameTab%d" % i].selected))
+                 for i in range(1, 5)]
+        check(marks == [False, False, False, True], f"{flavor}: kun den valgte fane har guldstregen ({marks})")
+        ns.UI.ShowTab(ns.UI, "Crafting")
+        check(g.GuildCraftersFrameTab2.GetText(g.GuildCraftersFrameTab2) == "Crafting"
+              and g.GuildCraftersFrame.TitleText is not None, f"{flavor}: faner og titel har tekst")
+        me.slash("debug tour")
+        w.step(70)
+        report = g.GuildCraftersDB.debugTour
+        errors = [f"{e.step}: {e.msg}" for _, e in report.errors.items()] if report else ["ingen rapport"]
+        check(report is not None and len(list(report.steps.items())) == 20 and not errors,
+              f"{flavor}: rundturen (20 trin) uden fejl i det moderne udseende" + (f" ({errors[0]})" if errors else ""))
+        me.prints.clear()
+        me.slash("skin classic")
+        check(ns.db.settings.skin is None and any("/reload" in p for p in me.prints),
+              f"{flavor}: /gc skin classic skifter tilbage efter /reload ({me.prints})")
+        ns.UI.ShowTab(ns.UI, "Roster")
+        tab1 = g.GuildCraftersFrameTab1
+        check(bool(tab1.selected.IsShown(tab1.selected)), f"{flavor}: vinduet beholder sit udseende indtil /reload")
+        lua_errors(me)
+
+
 if __name__ == "__main__":
     scenario_sync()
     scenario_relay()
@@ -2946,6 +3002,7 @@ if __name__ == "__main__":
     scenario_not_found_filter()
     scenario_forever_names()
     scenario_craft_progress()
+    scenario_skin()
     print()
     if failures:
         print(f"{len(failures)} FEJL")

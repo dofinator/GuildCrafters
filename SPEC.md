@@ -322,6 +322,12 @@ med spillets egne knapper, skrifttyper og scrollbars. Der er ingen egen grafik.
   120 %; uden tal tilbage til 100 %) eller Ctrl+musehjul over vinduet i trin på 10 %. Uden Ctrl gør hjulet
   det, det plejer (listerne scroller). Gemt i `settings.scale`; trackeren følger med. Positionen regnes om,
   så vinduet ikke hopper.
+- **Udseende (fra v0.19.0, valgt af brugeren ud fra mockups):** `/gc skin modern` giver et fladt, mørkt
+  vindue med egne faner og knapper; `/gc skin classic` (standard) bruger Blizzards templates. Gemt i
+  `settings.skin`. Vinduet beholder det udseende, det blev bygget med, indtil `/reload`. Søgefelt,
+  flueben, luk-knap og scrollbar er Blizzards i begge. Nye knapper og rækker laves med
+  `UI.CreateButton` og `UI.RowHighlight` (UI/Frame.lua), så de følger med.
+- Crafting: hver anden recipe-række er lidt lysere, og "+" er et guldtegn uden ramme (begge udseender).
 - ESC lukker det (`UISpecialFrames`).
 - Den sidst valgte fane huskes.
 
@@ -588,6 +594,7 @@ offline):
     guilden (scenarie 25)
   - fra v0.17.0: By profession, Post crafters to guild chat, `/gc scale` + Ctrl+hjul og trackeren
     (scenarie 26)
+  - fra v0.19.0: `/gc skin modern` på begge klient-familier, med hele rundturen (scenarie 30)
   - `python tools/sim/loadtest.py` måler én klient i en guild med 600 medlemmer (10 eller 200 med
     addonen): roster, søgning, tooltip, store payloads og login. Kører ikke i CI.
   

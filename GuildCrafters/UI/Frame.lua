@@ -83,6 +83,80 @@ function UI.Ago(timestamp)
 end
 
 ------------------------------------------------------------------------
+-- Udseende (fra v0.19, valgt af brugeren ud fra mockups): "/gc skin modern" giver et fladt, mørkt
+-- vindue; standard er Blizzards egne rammer, faner og knapper. Det moderne udseende tegnes kun med
+-- ensfarvede teksturer og skrifttyper, der findes på alle klienter, så det ikke afhænger af, hvilke
+-- teksturer en klient har. Valget læses, når vinduet bygges; et skift kræver /reload.
+------------------------------------------------------------------------
+
+local SKIN = {
+    bg        = { 0.075, 0.082, 0.098, 0.96 },
+    bar       = { 0.13, 0.14, 0.17, 1 },
+    border    = { 0.29, 0.30, 0.34, 1 },
+    button    = { 0.17, 0.18, 0.22, 1 },
+    hover     = { 1, 1, 1, 0.08 },
+    accent    = { 1, 0.82, 0, 1 },
+}
+
+-- Når vinduet er bygget, gælder det udseende, det blev bygget med, indtil næste /reload; ellers
+-- ville et skift midt i en session blande de to (fx Blizzards fane-funktioner på flade faner).
+local builtModern
+
+local function WantModern()
+    return ns.db ~= nil and ns.db.settings.skin == "modern"
+end
+
+function UI.Modern()
+    if builtModern ~= nil then return builtModern end
+    return WantModern()
+end
+
+local function Fill(parent, layer, color)
+    local tex = parent:CreateTexture(nil, layer)
+    tex:SetColorTexture(color[1], color[2], color[3], color[4])
+    return tex
+end
+
+-- 1 px kant hele vejen rundt om en frame.
+local function Border(f, color)
+    local function Edge(p1, p2, width, height)
+        local tex = Fill(f, "BORDER", color)
+        tex:SetPoint(p1)
+        tex:SetPoint(p2)
+        if width then tex:SetWidth(width) else tex:SetHeight(height) end
+    end
+    Edge("TOPLEFT", "TOPRIGHT", nil, 1)
+    Edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+    Edge("TOPLEFT", "BOTTOMLEFT", 1)
+    Edge("TOPRIGHT", "BOTTOMRIGHT", 1)
+end
+
+-- Markeringen under musen på en række eller overskrift.
+function UI.RowHighlight(button)
+    if UI.Modern() then
+        Fill(button, "HIGHLIGHT", SKIN.hover):SetAllPoints()
+    else
+        button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    end
+end
+
+-- En almindelig knap med tekst: Blizzards røde knap, eller en flad mørk knap i det moderne udseende.
+function UI.CreateButton(parent)
+    if not UI.Modern() then
+        return CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    end
+    local button = CreateFrame("Button", nil, parent)
+    Fill(button, "BACKGROUND", SKIN.button):SetAllPoints()
+    Border(button, SKIN.border)
+    Fill(button, "HIGHLIGHT", SKIN.hover):SetAllPoints()
+    -- Skrifttyperne skal sættes før teksten: en knap uden skrifttype kan ikke få tekst.
+    button:SetNormalFontObject("GameFontNormalSmall")
+    button:SetHighlightFontObject("GameFontHighlightSmall")
+    button:SetDisabledFontObject("GameFontDisableSmall")
+    return button
+end
+
+------------------------------------------------------------------------
 -- Vindue og faner
 ------------------------------------------------------------------------
 
@@ -171,10 +245,35 @@ ns:RegisterCommand("scale", function(arg)
     ns:Print(string.format("Window scale: %d %%", math.floor(scale * 100 + 0.5)))
 end, "/gc scale [0.8-1.5] - window size (Ctrl + mouse wheel over the window works too)")
 
+ns:RegisterCommand("skin", function(arg)
+    arg = (arg or ""):lower():match("^%s*(%S*)")
+    if arg ~= "modern" and arg ~= "classic" then
+        ns:Print(string.format("Look: %s. Use /gc skin modern or /gc skin classic.",
+            WantModern() and "modern" or "classic"))
+        return
+    end
+    ns.db.settings.skin = arg == "modern" and "modern" or nil
+    if builtModern == nil then
+        ns:Print("Look: " .. arg .. ". Open the window with /gc.")
+    elseif builtModern == (arg == "modern") then
+        ns:Print("Look: " .. arg .. ".")
+    else
+        ns:Print("Look: " .. arg .. ". Type /reload to see it.")
+    end
+end, "/gc skin modern|classic - flat dark window, or the standard Blizzard look")
+
 function UI:SelectTab(index)
     currentTab = index
     ns.db.settings.lastTab = index
-    PanelTemplates_SetTab(frame, index)
+    if UI.Modern() then
+        for i = 1, #tabs do
+            local button = _G["GuildCraftersFrameTab" .. i]
+            button.selected:SetShown(i == index)
+            button:SetNormalFontObject(i == index and "GameFontHighlightSmall" or "GameFontDisableSmall")
+        end
+    else
+        PanelTemplates_SetTab(frame, index)
+    end
     FitTabs()   -- valgt/ikke-valgt fane kan ændre tekstens bredde
     UI.UpdateStatus()
     for i, tab in ipairs(tabs) do
@@ -200,7 +299,7 @@ end
 FitTabs = function()
     local buttons = {}
     for i = 1, #tabs do buttons[i] = _G["GuildCraftersFrameTab" .. i] end
-    if #buttons == 0 or not PanelTemplates_TabResize then return end
+    if #buttons == 0 or UI.Modern() or not PanelTemplates_TabResize then return end
     local width = TAB_WIDTH
     for _, button in ipairs(buttons) do
         local text = button:GetFontString()
@@ -247,10 +346,53 @@ local function CreateStatus()
     C_Timer.NewTicker(15, UI.UpdateStatus)
 end
 
+-- Det moderne vindue: mørk flade, tynd kant, titelbjælke og Blizzards luk-knap.
+local function CreateModernFrame()
+    local f = CreateFrame("Frame", "GuildCraftersFrame", UIParent)
+    Fill(f, "BACKGROUND", SKIN.bg):SetAllPoints()
+    Border(f, SKIN.border)
+    local bar = Fill(f, "BORDER", SKIN.bar)
+    bar:SetPoint("TOPLEFT", 1, -1)
+    bar:SetPoint("TOPRIGHT", -1, -1)
+    bar:SetHeight(23)
+    local line = Fill(f, "ARTWORK", SKIN.border)
+    line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT")
+    line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
+    line:SetHeight(1)
+    f.TitleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.TitleText:SetPoint("TOP", 0, -6)
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 3, 3)
+    return f
+end
+
+-- En flad fane under vinduet; den valgte får en guldstreg og hvid tekst (se SelectTab).
+local function CreateModernTab(i)
+    local button = CreateFrame("Button", "GuildCraftersFrameTab" .. i, frame)
+    button:SetSize(TAB_WIDTH + 15, 24)
+    Fill(button, "BACKGROUND", SKIN.bar):SetAllPoints()
+    Border(button, SKIN.border)
+    Fill(button, "HIGHLIGHT", SKIN.hover):SetAllPoints()
+    button.selected = Fill(button, "ARTWORK", SKIN.accent)
+    button.selected:SetPoint("BOTTOMLEFT", 1, 1)
+    button.selected:SetPoint("BOTTOMRIGHT", -1, 1)
+    button.selected:SetHeight(2)
+    button.selected:Hide()
+    button:SetNormalFontObject("GameFontDisableSmall")
+    button:SetHighlightFontObject("GameFontHighlightSmall")
+    return button
+end
+
 local function CreateMainFrame()
-    local template = ns.Compat.HasTemplate("BasicFrameTemplateWithInset")
-        and "BasicFrameTemplateWithInset" or "BasicFrameTemplate"
-    frame = CreateFrame("Frame", "GuildCraftersFrame", UIParent, template)
+    builtModern = WantModern()
+    local modern = builtModern
+    if modern then
+        frame = CreateModernFrame()
+    else
+        local template = ns.Compat.HasTemplate("BasicFrameTemplateWithInset")
+            and "BasicFrameTemplateWithInset" or "BasicFrameTemplate"
+        frame = CreateFrame("Frame", "GuildCraftersFrame", UIParent, template)
+    end
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
@@ -279,12 +421,14 @@ local function CreateMainFrame()
     -- Den nye fane-stil (PanelTabButtonTemplate) har små mellemrum mellem fanerne; den gamle
     -- (CharacterFrameTabButtonTemplate) har gennemsigtige kanter og skal overlappe.
     local tabTemplate, spacing = ns.Compat.TabTemplate()
+    if modern then spacing = 3 end
     for i, tab in ipairs(tabs) do
-        local button = CreateFrame("Button", "GuildCraftersFrameTab" .. i, frame, tabTemplate)
+        local button = modern and CreateModernTab(i)
+            or CreateFrame("Button", "GuildCraftersFrameTab" .. i, frame, tabTemplate)
         button:SetID(i)
         button:SetText(tab.label)
         if i == 1 then
-            button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, 2)
+            button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, modern and -2 or 2)
         else
             button:SetPoint("LEFT", _G["GuildCraftersFrameTab" .. (i - 1)], "RIGHT", spacing, 0)
         end
@@ -294,7 +438,7 @@ local function CreateMainFrame()
         end)
         button:HookScript("OnShow", FitTabs)
     end
-    PanelTemplates_SetNumTabs(frame, #tabs)
+    if not modern then PanelTemplates_SetNumTabs(frame, #tabs) end
     FitTabs()
     CreateStatus()
 

@@ -304,7 +304,7 @@ local function Text(row, font, justify)
 end
 
 local function SmallButton(row, text, tooltip, x, onClick)
-    local btn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    local btn = UI.CreateButton(row)
     btn:SetSize(20, 18)
     btn:SetPoint("LEFT", x, 0)
     btn:SetText(text)
@@ -343,7 +343,7 @@ local function CreateRow(content, index)
     row:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, -(index - 1) * ROW)
     row:SetPoint("RIGHT", scroll, "RIGHT", 0, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    UI.RowHighlight(row)
 
     -- Lys baggrund på item-rækker, så hver gruppe er nem at se.
     row.band = row:CreateTexture(nil, "BACKGROUND")
@@ -553,7 +553,7 @@ local function Build(content)
     summary:SetJustifyH("LEFT")
     summary:SetWordWrap(false)
 
-    local clear = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local clear = UI.CreateButton(content)
     clear:SetSize(90, 22)
     clear:SetPoint("TOPRIGHT", -30, -4)
     clear:SetText("Clear list")
@@ -569,7 +569,7 @@ local function Build(content)
     end)
 
     -- Det lille vindue med det, man stadig mangler (UI/Tracker.lua).
-    local tracker = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local tracker = UI.CreateButton(content)
     tracker:SetSize(70, 22)
     tracker:SetPoint("RIGHT", clear, "LEFT", -6, 0)
     tracker:SetText("Tracker")
