@@ -121,7 +121,7 @@ local function CreateRow(content, index)
     row:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, -(index - 1) * ROW)
     row:SetPoint("RIGHT", scroll, "RIGHT", 0, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    UI.RowHighlight(row)
 
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(16, 16)

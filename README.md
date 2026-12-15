@@ -27,6 +27,7 @@ i guilden, så der er ingen server.
 | `/gc answer on\|off` | Slå automatiske svar på `!craft` fra eller til for dig selv (til som standard; andre svarer stadig) |
 | `/gc tooltip on\|off` | Slå "Crafted by" og "Guild has" på item-tooltips til eller fra |
 | `/gc scale 1.2` | Gør vinduet større eller mindre (Ctrl + musehjul over vinduet virker også) |
+| `/gc skin modern\|classic` | Fladt, mørkt vindue eller Blizzards eget udseende (standard). Er vinduet allerede åbnet, kræver det `/reload` |
 | `/gc tracker` | Det lille vindue med de mats, din craft-liste mangler. Shift-klik på en mat søger efter den i auktionshuset |
 | `/gc sync` | Bed guilden om nye data nu. Statuslinjen nederst til højre i vinduet viser, hvornår der sidst kom noget |
 | `/gc role tank\|healer\|dps\|auto` | Ret din rolle, hvis gættet er forkert |
